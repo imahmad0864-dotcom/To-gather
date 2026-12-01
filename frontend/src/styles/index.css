@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-app text-ink antialiased;
+    font-family: theme('fontFamily.sans');
+    min-height: 100%;
+  }
+
+  /* 1px borders everywhere by default (UI_UX.md §1), driven by the border token. */
+  *,
+  *::before,
+  *::after {
+    border-color: var(--tg-border);
+  }
+
+  /* Keyboard focus is always visible; mouse focus stays quiet. */
+  :focus-visible {
+    outline: 2px solid var(--tg-bullish);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--tg-glow);
+    color: var(--tg-text);
+  }
+}

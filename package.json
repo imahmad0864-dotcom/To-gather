@@ -1,0 +1,21 @@
+{
+  "name": "to-gather",
+  "version": "0.1.0",
+  "private": true,
+  "description": "To Gather — paper-trading copy-trading simulator (modular monolith).",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w backend",
+    "dev:worker": "npm run dev:worker -w backend",
+    "dev:web": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "test": "npm run test -w backend && npm run test -w frontend",
+    "lint": "npm run lint -w backend && npm run lint -w frontend"
+  }
+}

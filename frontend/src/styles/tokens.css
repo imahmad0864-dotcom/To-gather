@@ -1,0 +1,79 @@
+/*
+ * Design tokens — the single source of truth for the UI_UX.md §1 palette.
+ * Every value below is the exact spec hex value. Feature code must use either
+ * these CSS variables or the Tailwind aliases defined in `tailwind.config.js`
+ * (`bg-app`, `bg-surface`, `border-line`, `text-ink`, `text-muted`,
+ * `text-bullish`, `text-bearish`, `bg-glow`). Never hardcode a hex in features.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* App background — obsidian */
+  --tg-bg: #121417;
+  /* Cards / surfaces */
+  --tg-surface: #1c1f26;
+  /* 1px borders */
+  --tg-border: #2a2f3a;
+  /* Subtle radial glow behind the main portfolio value card */
+  --tg-glow: #2b4c7e;
+  /* Bullish / positive accent */
+  --tg-bullish: #4da6ff;
+  /* Bearish / negative accent */
+  --tg-bearish: #f5a623;
+  /* Primary text / tabular numbers */
+  --tg-text: #ffffff;
+  /* Muted labels */
+  --tg-muted: #8e95a5;
+
+  /* Derived (token-mixed) scrim for modal/drawer overlays — no new literal color. */
+  --tg-overlay: color-mix(in srgb, var(--tg-bg) 78%, transparent);
+  /* Derived row hover wash for dense tables — no new literal color. */
+  --tg-row-hover: color-mix(in srgb, var(--tg-text) 5%, transparent);
+
+  /* Layout rhythm shared by the shell. */
+  --tg-sidebar-width: 15rem;
+  --tg-topbar-height: 3.5rem;
+}
+
+/*
+ * Tabular numerals utility: every money, price, quantity and percentage value
+ * must use this so digits align in tables (UI_UX.md §1 "tabular numbers").
+ */
+.tg-tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings:
+    'tnum' 1,
+    'lnum' 1;
+  letter-spacing: 0.01em;
+}
+
+/*
+ * Radial glow for the portfolio value card (UI_UX.md §1).
+ * Applied to the card wrapper; paints behind content, never over it.
+ */
+.tg-radial-glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.tg-radial-glow::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: radial-gradient(
+    120% 90% at 15% 0%,
+    color-mix(in srgb, var(--tg-glow) 70%, transparent) 0%,
+    color-mix(in srgb, var(--tg-glow) 22%, transparent) 42%,
+    transparent 72%
+  );
+}
+
+/* Visible focus for keyboard users on every interactive control. */
+.tg-focus-ring {
+  outline: 2px solid var(--tg-bullish);
+  outline-offset: 2px;
+}

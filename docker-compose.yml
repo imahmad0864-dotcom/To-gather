@@ -1,0 +1,90 @@
+# To Gather — local development stack.
+# Mongo runs as a single-node replica set (rs0) so multi-document transactions work.
+# API and worker share the workspace mount and use node:24-alpine with --watch.
+#
+# The replica-set member is advertised as "mongo:27017", so clients must resolve
+# that name: use the api/worker services below, or add `127.0.0.1 mongo` to the
+# host's hosts file before running `npm run dev:api` against this container.
+# If your host has its own MongoDB, skip compose and use the default
+# MONGODB_URI (mongodb://127.0.0.1:27017/to_gather?replicaSet=rs0) instead.
+name: to-gather
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: to-gather-mongo
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--host", "127.0.0.1", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # One-shot init container: initiates the replica set and waits for a primary.
+  mongo-init:
+    image: mongo:7
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        mongosh --host mongo:27017 --quiet --eval '
+          try { rs.status(); }
+          catch (e) {
+            rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongo:27017" }] });
+          }
+        '
+        for i in $(seq 1 30); do
+          state=$(mongosh --host mongo:27017 --quiet --eval 'db.hello().isWritablePrimary')
+          if [ "$state" = "true" ]; then
+            echo "replica set rs0 ready"
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "rs0 did not elect a primary in time" >&2
+        exit 1
+
+  api:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run dev:api -w backend"
+    ports:
+      - "4000:4000"
+    volumes:
+      - .:/app
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      MONGODB_URI: mongodb://mongo:27017/to_gather?replicaSet=rs0
+      CORS_ORIGINS: http://localhost:5173
+      TRUST_PROXY: "false"
+      LOG_LEVEL: info
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+
+  worker:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run dev:worker -w backend"
+    volumes:
+      - .:/app
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongo:27017/to_gather?replicaSet=rs0
+      LOG_LEVEL: info
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+
+volumes:
+  mongo-data:
