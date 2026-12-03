@@ -15,17 +15,20 @@
     "start:worker": "node src/worker/worker.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "seed:admin": "node scripts/seed-admin.js"
   },
   "dependencies": {
     "@agendajs/mongo-backend": "^4.0.5",
     "agenda": "^6.2.8",
+    "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.24.0",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",

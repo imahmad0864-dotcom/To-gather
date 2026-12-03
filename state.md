@@ -87,9 +87,10 @@ Full rationale and ticket links are in `IMPLEMENTATION.md §6`. A ticket that li
 
 ## 6. Progress snapshot
 
-- **DONE:** 2 / 37 · **REVIEW:** 0 · **READY:** 2 · **IN_PROGRESS:** 0 · **BLOCKED:** 0 · **BACKLOG:** 33
-- **Next actionable:** `BE-101` (accounts & ledger) and `BE-105` (audit) are both `READY`. If two sessions work at once, serialize `npm install`/lockfile changes.
-- **FE-001 verified in the in-app Browser** (2026-12-01). The ≥1024px sidebar was not visually captured — the Browser panel is fixed at 796px — but the aside is present with 13 links and `hidden lg:block`, and component tests cover it. `FE-101` now only waits on `BE-102`/`BE-104`.
+- **DONE:** 8 / 37 · **REVIEW:** 0 · **READY:** 2 · **IN_PROGRESS:** 0 · **BLOCKED:** 0 · **BACKLOG:** 27
+- **Active:** `BE-106` (account reset base) and `BE-201` (plans) are `READY`. `FE-102` waits on BE-106; `FE-201` on BE-202 (after BE-201).
+- **FE-001 verified in the in-app Browser** (2026-12-01). The ≥1024px sidebar was not visually captured — the Browser panel is fixed at 796px — but the aside is present with 13 links and `hidden lg:block`, and component tests cover it.
+- **FE-101 verified end-to-end against a live local stack** (2026-12-01): register → dev-mail verify link → login → account seeded → CSRF refresh → reset (single-use) → logout, plus follower→/admin guard redirect. Live run exposed and fixed an axios `null`-body bug in logout/refresh.
 - Update these counts when statuses change.
 
 ---
@@ -105,21 +106,21 @@ Full rationale and ticket links are in `IMPLEMENTATION.md §6`. A ticket that li
 ### Phase 1 — Identity, accounts & audit
 | ID | Ticket | Type | Blocked by | Decisions | Status | Owner | Updated | Notes |
 |---|---|---|---|---|---|---|---|---|
-| BE-101 | Accounts & ledger domain module | BE | BE-001 ✅ | — | `READY` | — | 2026-12-01 | Gates met (BE-001 DONE). Account+ledger models, $10k seed, transactional postLedger, reconcile. No HTTP. |
-| BE-105 | Audit log module | BE | BE-001 ✅ | — | `READY` | — | 2026-12-01 | Gates met (BE-001 DONE). Append-only AuditLog + record/query. |
-| BE-102 | Auth module (register/verify/sessions/middleware) | BE | BE-101 | D-7 | `BACKLOG` | — | 2026-11-30 | Verify creates sim account; role-safe; rotation; rate limits. |
-| BE-103 | Account & profile API | BE | BE-101, BE-102 | — | `BACKLOG` | — | 2026-11-30 | `/users/me`, `/accounts/me`(+summary,+ledger); ownership scoped. |
-| BE-104 | Password reset, resend hardening, admin bootstrap | BE | BE-102 | D-6 | `BACKLOG` | — | 2026-11-30 | Single-use reset tokens; CLI-only seed-admin; dev email adapter. |
-| BE-106 | Account reset (base) & reconciliation | BE | BE-101, BE-105 | — | `BACKLOG` | — | 2026-11-30 | Additive reset ledger entry, AccountReset + audit, cleanup hook (no-op), reconcile. |
-| FE-101 | Auth experience (register/verify/login/reset) | FE | FE-001, BE-102, BE-104 | D-7 | `BACKLOG` | — | 2026-11-30 | AuthProvider, guards, 5 auth pages, cookie-based sessions. |
-| FE-102 | Account & security settings page | FE | FE-101, BE-103, BE-106 | — | `BACKLOG` | — | 2026-11-30 | Profile, status, ledger, typed-confirm reset dialog. |
+| BE-101 | Accounts & ledger domain module | BE | BE-001 ✅ | — | `DONE` | main-agent | 2026-12-01 | 73/73 backend tests (18 new), lint clean. Idempotent seed (sequential + concurrent), ledger replay/CONFLICT, 10-way concurrent postings, rollback, exposure injection, reconcile drift, immutability + balance guards. Sign: +credit/−debit. No overdraft guard (BE-402 scope). |
+| BE-105 | Audit log module | BE | BE-001 ✅ | — | `DONE` | main-agent | 2026-12-01 | 86/86 backend tests (13 new), lint clean. Append-only AuditLog (4 indexes, update/delete/save guards), `record()` best-effort with recursive redaction, allowlisted `query()` (newest-first, cap 100). Note: `record()` takes no session → BE-106 must use documented ordering (business txn first, audit after) rather than same-txn atomicity. |
+| BE-102 | Auth module (register/verify/sessions/middleware) | BE | BE-101 ✅ | D-7 ✅ | `DONE` | main-agent | 2026-12-01 | 106/106 backend tests (20 new), lint clean. bcryptjs cost from env; HS256 access cookie `tg_at` + opaque rotating refresh `tg_rt` (AuthSession internal collection, hashed, revoked-on-rotation, revocation checked per request) + HMAC double-submit CSRF `tg_csrf`. Guards exported for reuse: `requireAuth`, `requireAdmin`, `requireVerified` (D-7 EMAIL_NOT_VERIFIED), `requireCsrf`, `createCsrfToken`. Verify is atomic single-use + `accounts.createForUser`. Dev mail adapter writes to `DEV_MAIL_DIR` (never logs tokens) with in-memory outbox for tests. Suspended checked after password so wrong passwords don't reveal account state. Note: refresh rotation revokes old session before creating replacement (fail-closed if create fails). |
+| BE-103 | Account & profile API | BE | BE-101 ✅, BE-102 ✅ | — | `DONE` | main-agent | 2026-12-01 | 117/117 backend tests (11 new route tests), lint clean. `GET/PATCH /users/me` (update allowlisted to `name`; CSRF on PATCH), `GET /accounts/me`, `/summary` (exposure seam ready for BE-401), `/ledger` (page/limit/type allowlist, `meta {page,limit,total}`, newest-first with `_id` tiebreak). Ownership always from session; foreign ids ignored; responses integer cents + currency, no hashes/idempotency keys. Accounts index now also exports `accountsRouter` (interface test updated). |
+| BE-104 | Password reset, resend hardening, admin bootstrap | BE | BE-102 ✅ | D-6 ✅ | `DONE` | main-agent | 2026-12-01 | 128/128 backend tests (11 new), lint clean. `POST /auth/forgot-password` (non-enumerating, rate-limited) + `/auth/reset-password` (atomic single-use token, bcrypt rehash, revokes all sessions, clears cookies). Seed-admin: `npm run seed:admin -w backend -- --email … --password …`, idempotent, promotes/repairs existing users without touching passwords, refuses production without `ALLOW_ADMIN_SEED_IN_PRODUCTION=true`, writes `admin.seeded` audit entry. No HTTP admin path (test). Dev adapter now also captures password-reset mails (`DEV_MAIL_DIR`). Limitation: CLI `main()` itself isn't exercised in tests (logic + guard are); script parses `--email/--name/--password/--allow-production` or `SEED_ADMIN_*`. |
+| BE-106 | Account reset (base) & reconciliation | BE | BE-101 ✅, BE-105 ✅ | — | `READY` | — | 2026-12-01 | Gates met. Additive reset ledger entry, AccountReset + audit (documented ordering — audit.record is not session-aware), cleanup hook (no-op), reconcile. |
+| FE-101 | Auth experience (register/verify/login/reset) | FE | FE-001 ✅, BE-102 ✅, BE-104 ✅ | D-7 | `DONE` | main-agent | 2026-12-01 | Live E2E on a local stack (mongod rs0 :27018, API :4000, Vite :5173): register → dev-mail verify link → verify (account seeded 1,000,000¢) → login → `/accounts/me` → CSRF refresh 200 → forgot/reset (single-use; 2nd use 400; sessions revoked) → logout 200 → reload stays `/login`; follower `/admin` → `/dashboard`; no `localStorage`/`sessionStorage` use. Found & fixed: axios `post(url, null)` serialized a literal `null` body → 400 Malformed JSON, so logout/silent refresh never reached the API; now sends `{}`, regression test added (`api.test.js`). 81/81 FE tests (AuthProvider, pages, api), lint + prettier clean, build OK. Limitation: D-7 gated-action message can't be exercised until a gated FE feature exists — login copy + guards cover the policy; no PR, so the Playwright checklist is replaced by this documented live pass. |
+| FE-102 | Account & security settings page | FE | FE-101 ✅, BE-103 ✅, BE-106 | — | `BACKLOG` | — | 2026-12-01 | Profile, status, ledger, typed-confirm reset dialog. |
 
 ### Phase 2 — Plans & mock subscriptions
 | ID | Ticket | Type | Blocked by | Decisions | Status | Owner | Updated | Notes |
 |---|---|---|---|---|---|---|---|---|
-| BE-201 | Plans module (admin CRUD) | BE | BE-102, BE-105 | — | `BACKLOG` | — | 2026-11-30 | Plan model + admin CRUD + public list; audited. |
+| BE-201 | Plans module (admin CRUD) | BE | BE-102 ✅, BE-105 ✅ | — | `READY` | — | 2026-12-01 | Gates met. Plan model + admin CRUD + public list; audited. |
 | BE-202 | Subscriptions, mock checkout & expiry job | BE | BE-201, BE-102, BE-105 | D-6* | `BACKLOG` | — | 2026-11-30 | Snapshots, idempotent checkout, cancel/repurchase, Agenda expiry. |
-| FE-201 | Plans & mock checkout page | FE | FE-101, BE-202 | — | `BACKLOG` | — | 2026-11-30 | Data-driven plan cards, no-charge disclosure, subscription state. |
+| FE-201 | Plans & mock checkout page | FE | FE-101 ✅, BE-202 | — | `BACKLOG` | — | 2026-12-01 | Data-driven plan cards, no-charge disclosure, subscription state. |
 
 ### Phase 3 — Market data & paper execution
 | ID | Ticket | Type | Blocked by | Decisions | Status | Owner | Updated | Notes |
@@ -130,7 +131,7 @@ Full rationale and ticket links are in `IMPLEMENTATION.md §6`. A ticket that li
 ### Phase 4 — Portfolio, P/L and risk
 | ID | Ticket | Type | Blocked by | Decisions | Status | Owner | Updated | Notes |
 |---|---|---|---|---|---|---|---|---|
-| BE-401 | Positions & P/L module | BE | BE-101, BE-301, BE-302 | — | `BACKLOG` | — | 2026-11-30 | Position lifecycle, avg entry, MTM equity, realized/unrealized P&L. |
+| BE-401 | Positions & P/L module | BE | BE-101, BE-301, BE-302 | — | `BACKLOG` | — | 2026-11-30 | Position lifecycle, avg entry, MTM equity, realized/unrealized P&L. Must write account equity/unrealized through the accounts service — BE-101 blocks direct balance writes. |
 | BE-402 | Risk engine (sizing & exposure) | BE | BE-401 | — | `BACKLOG` | — | 2026-11-30 | Exact sizing formula, exposure/position-count/buying-power gates. |
 | BE-403 | Complete account reset (orders/positions cleanup) | BE | BE-106, BE-302, BE-401 | — | `BACKLOG` | — | 2026-11-30 | Wire real cleanup into reset; transactional; idempotent. |
 
@@ -175,12 +176,18 @@ Full rationale and ticket links are in `IMPLEMENTATION.md §6`. A ticket that li
 
 | Date | Session / Agent | Ticket | Change | Verification / Notes |
 |---|---|---|---|---|
+| 2026-12-01 | main-agent | BE-101 | BE-101 → `DONE`; BE-102 → `READY`; BE-105 claimed. | `npm test -w backend` 73/73 (18 new), lint clean. Flags: +credit/−debit sign; equity must be updated via accounts service (BE-401 note); no overdraft guard by design. |
 | 2026-12-01 | main-agent | FE-001 | FE-001 → `DONE` after in-app Browser review. | Verified: banner on /dashboard, /login, /admin, 404; mobile drawer opens (grouped Follower/Admin nav), Escape closes; keyboard focus ring 2px rgb(77,166,255); computed bg rgb(18,20,23), card rgb(28,31,38), border rgb(42,47,58). Dev server 200. Desktop ≥1024 sidebar not captured (panel 796px). |
 | 2026-12-01 | main-agent | BE-001, FE-001 | BE-001 → `DONE`; FE-001 → `REVIEW`; BE-101 & BE-105 → `READY`. | BE: `npm test -w backend` 55/55, lint clean, dev-server health/ready OK. FE: 56/56, lint+prettier clean, `npm run build` OK, dev server HTTP 200. In-app Browser tab creation timed out → visual/a11y pass NOT performed; FE-001 needs a browser check before `DONE`. |
 | 2026-12-01 | main-agent | BE-001, FE-001 | Human approved D-1…D-10 with proposed defaults. Claimed BE-001 and FE-001 as `IN_PROGRESS`. BE-301/BE-302 flipped from BLOCKED to BACKLOG. | Foundation tickets will run sequentially (shared workspace). Evidence appended on completion. |
 | 2026-11-30 | plan-setup | — | Created `state.md`, `IMPLEMENTATION.md`, copied spec pack to `specs/`. 37 tickets defined; D-1…D-10 opened. | No code yet. First actions: approve decisions, then BE-001/FE-001. |
 
 <!-- Append new rows directly below this line. Do not rewrite or remove past rows. -->
+| 2026-12-01 | main-agent | FE-101 | FE-101 → `DONE`. No new READY: BE-106 & BE-201 were already READY. | Live stack: register → verify link → login → account 1,000,000¢ → CSRF refresh 200 → reset (single-use, revokes sessions) → logout 200 → reload stays `/login`; follower `/admin` → `/dashboard`; cookies only. Fixed axios `null`-body 400 on logout/refresh (now `{}` + `api.test.js`). FE 81/81, lint/prettier clean, build OK. |
+| 2026-12-01 | main-agent | BE-104 | BE-104 → `DONE`; FE-101 → `READY`; claimed FE-101. | `npm test -w backend` 128/128 (11 new), lint clean. Reset revokes all sessions; seed-admin CLI-only + audited + prod-guarded. |
+| 2026-12-01 | main-agent | BE-103 | BE-103 → `DONE`; claimed BE-104. | `npm test -w backend` 117/117 (11 new route tests), lint clean. Profile PATCH allowlisted to `name`; account/ledger ownership from session only. |
+| 2026-12-01 | main-agent | BE-102 | BE-102 → `DONE`; BE-103, BE-104, BE-201 → `READY`. | `npm test -w backend` 106/106 (20 new auth), lint clean. Hardened login ordering (password before suspended check). New env keys: BCRYPT_ROUNDS, AUTH_RATE_LIMIT_MAX, VERIFICATION_TOKEN_TTL, DEV_MAIL_DIR. Internal `AuthSession` collection for refresh rotation. |
+| 2026-12-01 | main-agent | BE-105 | BE-105 → `DONE`; BE-106 → `READY`. | `npm test -w backend` 86/86 (13 new), lint clean. Flags: `record()` is best-effort, never throws; no session param → BE-106 uses documented post-commit ordering for AccountReset + audit. |
 
 ---
 

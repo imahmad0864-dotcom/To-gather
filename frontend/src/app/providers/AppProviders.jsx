@@ -1,14 +1,13 @@
+import { AuthProvider } from '../../features/auth/index.js';
+
 /**
  * AppProviders — the single mount point for cross-cutting providers.
  *
- * FE-001 intentionally provides no state, no session and no fake user data. Later
- * tickets add providers here (order matters: auth outermost so guards and the shell can
- * read it):
- *   - AuthProvider  (FE-101) — cookie session state, 401 handling via setUnauthorizedHandler
- *   - ToastProvider (FE-* notifications)
+ * AuthProvider is outermost so route guards and the shell can read the cookie
+ * session (FE-101). Later tickets add providers here (e.g. a toast provider).
  */
 export function AppProviders({ children }) {
-  return <>{children}</>;
+  return <AuthProvider>{children}</AuthProvider>;
 }
 
 export default AppProviders;

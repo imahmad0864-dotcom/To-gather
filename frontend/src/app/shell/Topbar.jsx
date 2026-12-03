@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Bell, ChevronDown, Menu, UserRound } from 'lucide-react';
 import { cn } from '../../lib/cn.js';
 import { SimulatedBadge } from '../../components/ui/Badge.jsx';
+import { useAuth } from '../../features/auth/index.js';
 
 const iconButton =
   'inline-flex h-9 w-9 items-center justify-center rounded-md border border-line text-muted transition-colors hover:text-ink ' +
@@ -11,11 +12,14 @@ const iconButton =
 /**
  * Topbar — mobile menu button, page title, simulated marker, notifications access and
  * the account menu. The account menu is a disclosure (aria-expanded + aria-controls)
- * that closes on Escape and on outside click. Sign out stays a disabled placeholder
- * until authentication exists (FE-101).
+ * that closes on Escape and on outside click. Sign out ends the cookie session and
+ * returns to /login (FE-101).
  */
 export function Topbar({ title, menuOpen = false, onToggleMenu, menuButtonRef = null }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const userMenuRef = useRef(null);
 
   useEffect(() => {
@@ -35,6 +39,17 @@ export function Topbar({ title, menuOpen = false, onToggleMenu, menuButtonRef = 
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [userMenuOpen]);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      setSigningOut(false);
+      setUserMenuOpen(false);
+      navigate('/login', { replace: true });
+    }
+  }
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-app px-4 sm:px-6">
@@ -74,8 +89,14 @@ export function Topbar({ title, menuOpen = false, onToggleMenu, menuButtonRef = 
         {userMenuOpen ? (
           <div
             id="user-menu"
-            className="absolute right-0 z-40 mt-2 w-48 rounded-lg border border-line bg-surface p-1 shadow-xl"
+            className="absolute right-0 z-40 mt-2 w-56 rounded-lg border border-line bg-surface p-1 shadow-xl"
           >
+            {user ? (
+              <div className="border-b border-line px-3 py-2">
+                <p className="truncate text-sm font-medium text-ink">{user.name}</p>
+                <p className="truncate text-xs text-muted">{user.email}</p>
+              </div>
+            ) : null}
             <Link
               to="/settings"
               onClick={() => setUserMenuOpen(false)}
@@ -85,11 +106,11 @@ export function Topbar({ title, menuOpen = false, onToggleMenu, menuButtonRef = 
             </Link>
             <button
               type="button"
-              disabled
-              title="Sign out becomes available with authentication (FE-101)"
-              className="block w-full rounded-md px-3 py-2 text-left text-sm text-muted opacity-60"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className="block w-full rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-app focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bullish disabled:opacity-60"
             >
-              Sign out
+              {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
           </div>
         ) : null}

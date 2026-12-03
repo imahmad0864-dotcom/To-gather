@@ -12,6 +12,8 @@ export default defineConfig({
     include: ['src/**/__tests__/**/*.test.js'],
     env: {
       NODE_ENV: 'test',
+      BCRYPT_ROUNDS: '4',
+      DEV_MAIL_DIR: '.dev-mail-test',
     },
   },
 });

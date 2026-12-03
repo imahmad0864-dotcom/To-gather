@@ -1,20 +1,33 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../AppShell.jsx';
+import { AuthContext } from '../../../features/auth/AuthContext.js';
 import { DISCLAIMER_TEXT } from '../../../lib/constants.js';
+
+const authValue = {
+  user: { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com', role: 'user' },
+  status: 'ready',
+  isAuthenticated: true,
+  login: vi.fn(),
+  logout: vi.fn().mockResolvedValue(undefined),
+  refreshUser: vi.fn(),
+};
 
 function renderShell(initialPath = '/dashboard') {
   return render(
-    <MemoryRouter initialEntries={[initialPath]}>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<p>Dashboard body</p>} />
-          <Route path="/positions" element={<p>Positions body</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <AuthContext.Provider value={authValue}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/dashboard" element={<p>Dashboard body</p>} />
+            <Route path="/positions" element={<p>Positions body</p>} />
+          </Route>
+          <Route path="/login" element={<p>Login body</p>} />
+        </Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>,
   );
 }
 
@@ -78,7 +91,7 @@ describe('AppShell', () => {
     expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument();
   });
 
-  it('exposes an account menu with a disabled sign-out placeholder', async () => {
+  it('exposes an account menu with the signed-in user and an active sign-out', async () => {
     const user = userEvent.setup();
     renderShell('/dashboard');
 
@@ -90,10 +103,14 @@ describe('AppShell', () => {
     expect(accountMenu).toHaveAttribute('aria-expanded', 'true');
 
     const menuRegion = accountMenu.parentElement;
+    expect(within(menuRegion).getByText('Ada Lovelace')).toBeInTheDocument();
     expect(within(menuRegion).getByRole('link', { name: 'Settings' })).toHaveAttribute(
       'href',
       '/settings',
     );
-    expect(within(menuRegion).getByRole('button', { name: 'Sign out' })).toBeDisabled();
+
+    await user.click(within(menuRegion).getByRole('button', { name: 'Sign out' }));
+    expect(authValue.logout).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Login body')).toBeInTheDocument();
   });
 });
